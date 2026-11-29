@@ -6,3 +6,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 .DS_Store
+
+# Local backup snapshots contain potentially sensitive metadata.
+local-backups/
