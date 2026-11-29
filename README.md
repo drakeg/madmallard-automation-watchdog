@@ -105,3 +105,7 @@ The authenticated dashboard offers a **History** button for each monitored job. 
 ### Optional scheduled backups
 
 An isolated, **disabled-by-default** Compose profile runs verified SQLite snapshots with configurable intervals and conservative retention. Use `docker compose --profile backup up -d --build backup` only after configuring a private, writable host backup directory. The service has no network access and receives no watchdog tokens. Local snapshots are **not encrypted or off-host by default**; production requires a customer-approved encrypted/off-host copy and restore drill. See [scheduled-backup configuration](docs/SCHEDULED-BACKUPS.md).
+
+### Customer pilot landing page (preview only)
+
+A responsive, dependency-free pilot page is included in [`site/`](site/index.html), with scope, exclusions, an explicitly unvalidated $399 price hypothesis, and a non-sensitive GitHub issue inquiry path. To preview without deploying anything, run `python3 -m http.server 8057 --directory site` from the repo root, then open `http://localhost:8057/`. GitHub Pages publishing and a branded domain are **not configured or verified**. Do not publicly launch, accept payment, or collect sensitive customer details until an appropriate contact and privacy process is approved.

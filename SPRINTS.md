@@ -36,6 +36,7 @@
 - [x] View recent notification delivery attempts and alert age in the dashboard
 - [x] Draft $399 pilot offer, scope and qualification worksheet (PR #18)
 - [x] Synthetic customer demonstration script (PR #18)
+- [x] Build static customer pilot page and public-safe GitHub inquiry form (publication pending)
 - [ ] Five evidence-based prospects (no automated outreach)
 - [ ] Feedback and time-to-delivery tracking
 - [ ] Go/no-go decision based on written pilot acceptance
