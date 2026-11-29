@@ -101,3 +101,7 @@ Choose exactly one notification transport per installation. Both transports use 
 ### Dashboard notification history
 
 The authenticated dashboard offers a **History** button for each monitored job. It loads up to 30 notifications only when requested, with active alert age, delivery state, retry count and next attempt. Diagnostic strings are inserted as text, never HTML. The per-job API remains administrator-only.
+
+### Optional scheduled backups
+
+An isolated, **disabled-by-default** Compose profile runs verified SQLite snapshots with configurable intervals and conservative retention. Use `docker compose --profile backup up -d --build backup` only after configuring a private, writable host backup directory. The service has no network access and receives no watchdog tokens. Local snapshots are **not encrypted or off-host by default**; production requires a customer-approved encrypted/off-host copy and restore drill. See [scheduled-backup configuration](docs/SCHEDULED-BACKUPS.md).
