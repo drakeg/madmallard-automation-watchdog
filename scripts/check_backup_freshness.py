@@ -2,6 +2,7 @@
 """Read-only freshness/integrity check for opt-in Watchdog SQLite backups."""
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 import sys
 import time
@@ -54,7 +55,7 @@ def main():
     try:
         print(json.dumps(check_backups(args.directory, max_age_hours=args.max_age_hours), sort_keys=True))
         return 0
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, sqlite3.Error) as exc:
         print(json.dumps({"status": "error", "reason": str(exc)}), file=sys.stderr)
         return 1
 
