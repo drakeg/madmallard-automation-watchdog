@@ -32,5 +32,15 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
+  backup:
+    profiles: ["backup"]
+    build: .
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["python", "-u", "/app/scripts/scheduled_backup.py"]
+    command: ["--source", "/data/watchdog.sqlite3", "--directory", "/backups", "--interval-hours", "${BACKUP_INTERVAL_HOURS:-24}", "--retention-days", "${BACKUP_RETENTION_DAYS:-14}"]
+    volumes:
+      - watchdog-data:/data:ro
+      - ${WATCHDOG_BACKUP_PATH:-./local-backups}:/backups
 volumes:
   watchdog-data:
