@@ -32,7 +32,8 @@
 - [x] Customer onboarding and recovery checklist
 
 ## Sprint 2 — Commercial validation and operator UX (active, 2026-11-21)
-- [x] Opt-in local SQLite backup scheduler with verified snapshots, bounded retention and isolation (PR pending)
+- [x] Opt-in local SQLite backup scheduler with verified snapshots, bounded retention and isolation (PR #21)
+- [x] Read-only backup freshness checker: stale, missing, corrupt snapshot detection and nonzero exit
 - [x] View recent notification delivery attempts and alert age in the dashboard
 - [x] Draft $399 pilot offer, scope and qualification worksheet (PR #18)
 - [x] Synthetic customer demonstration script (PR #18)
