@@ -22,3 +22,7 @@ The directory contains **unencrypted SQLite snapshots** by default. Backups may 
 If a snapshot fails, the scheduler reports the error and retries no sooner than an hour or the configured interval, whichever is shorter. It does **not** rotate existing backups after a failed snapshot. If the host or Docker daemon is unavailable, this sidecar cannot take backups; independent monitoring of backup freshness remains a future task.
 
 For approved replacement-host recovery, follow [BACKUP-RECOVERY.md](BACKUP-RECOVERY.md). Do not use `docker compose down -v`.
+
+## Check backup freshness
+
+From the repo root run `python3 scripts/check_backup_freshness.py --directory ./local-backups --max-age-hours 48`, or run it with the configured backup destination. The command performs no writes, checks only scheduler-named regular files, validates that the latest snapshot is not stale or corrupt, and returns JSON with exit status 0 (healthy) or 1 (unhealthy). A default 48-hour threshold allows one skipped daily backup, but must be adjusted for the customer's actual schedule and recovery objectives. Run the check from a separate monitoring host and connect nonzero exit codes to an approved alerting channel for independent detection. This local check alone cannot detect failure of its own host or guarantee off-host recovery.
