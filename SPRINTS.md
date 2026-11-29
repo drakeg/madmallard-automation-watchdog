@@ -28,10 +28,11 @@
 - [x] Per-job delivery history and alert aging endpoint
 - [x] Safe SQLite online backup and isolated restore verification
 - [x] SMTP transport, validated configuration, and retry-queue integration
-- [ ] Provider-specific webhooks and scheduled secure off-host backups
+- [ ] Provider-specific webhooks and customer-approved encrypted off-host backups
 - [x] Customer onboarding and recovery checklist
 
 ## Sprint 2 — Commercial validation and operator UX (active, 2026-11-21)
+- [x] Opt-in local SQLite backup scheduler with verified snapshots, bounded retention and isolation (PR pending)
 - [x] View recent notification delivery attempts and alert age in the dashboard
 - [x] Draft $399 pilot offer, scope and qualification worksheet (PR #18)
 - [x] Synthetic customer demonstration script (PR #18)
