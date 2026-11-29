@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A fixed-scope monitoring setup for up to five scheduled business automations. Detect missed completions and invalid outputs with clear alerts.">
+  <title>Automation Watchdog Pilot | Mad Mallard Solutions</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap nav">
+      <a class="brand" href="#top">Mad Mallard <span>Solutions</span></a>
+      <nav aria-label="Primary navigation">
+        <a href="#problem">Problem</a>
+        <a href="#pilot">Pilot scope</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">For small teams running recurring business jobs</p>
+          <h1>Know when an automation finishes <em>wrong</em>—or never finishes.</h1>
+          <p class="intro">Your nightly inventory import or scheduled report can fail without taking the server down. Automation Watchdog tracks expected completions, checks the output, and alerts the people responsible for fixing it.</p>
+          <div class="actions">
+            <a class="primary" href="https://github.com/drakeg/madmallard-automation-watchdog/issues/new/choose">Ask about the pilot</a>
+            <a class="secondary" href="https://github.com/drakeg/madmallard-automation-watchdog/blob/main/docs/SYNTHETIC-DEMO.md">See the synthetic demo</a>
+          </div>
+          <p class="smallprint">GitHub inquiries are public. Share only general workflow information, never credentials, client records, or sensitive business details.</p>
+        </div>
+        <aside class="status" aria-label="Example monitoring states">
+          <div class="status-head"><span class="dot"></span> Example monitoring dashboard</div>
+          <div class="status-row"><span>Nightly inventory feed</span><strong class="good">Completed &amp; validated</strong></div>
+          <div class="status-row"><span>Daily report export</span><strong class="bad">Missing output</strong></div>
+          <div class="status-row"><span>Supplier sync</span><strong class="wait">Completion overdue</strong></div>
+          <p>This is an illustration of synthetic job states, not a live customer account.</p>
+        </aside>
+      </div>
+    </section>
+    <section class="section" id="problem">
+      <div class="wrap">
+        <p class="eyebrow">The business risk</p>
+        <h2>“The task ran” is not the same as “the result is usable.”</h2>
+        <div class="cards">
+          <article class="card"><h3>Missed runs</h3><p>Detect when an expected completion does not arrive within its configured window.</p></article>
+          <article class="card"><h3>Broken outputs</h3><p>Check whether the expected file exists, is recent, and has records when required.</p></article>
+          <article class="card"><h3>Clear recovery</h3><p>Send alerts and recovery messages by HTTPS webhook or authenticated SMTP, with persisted retries.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section tone" id="pilot">
+      <div class="wrap pilot-grid">
+        <div>
+          <p class="eyebrow">Fixed-scope pilot</p>
+          <h2>A focused setup for up to five jobs</h2>
+          <p>The goal is a working, owner-operated monitoring demonstration—not a new automation platform to manage.</p>
+          <ul>
+            <li>Up to five existing scheduled jobs on one customer-controlled Linux/Docker environment</li>
+            <li>Completion windows and basic result validation per job</li>
+            <li>One agreed alert destination, synthetic fault and recovery demonstration</li>
+            <li>Operator runbook, redacted evidence export, and seven days of configuration corrections</li>
+          </ul>
+        </div>
+        <aside class="price">
+          <p class="eyebrow">Proposed pilot price</p>
+          <p class="amount">$399 <span>one-time</span></p>
+          <p>Pricing hypothesis only. No customer purchase or demand has been validated.</p>
+          <a class="primary" href="https://github.com/drakeg/madmallard-automation-watchdog/blob/main/docs/QUALIFICATION.md">Check your fit</a>
+        </aside>
+      </div>
+    </section>
+    <section class="section" id="faq">
+      <div class="wrap">
+        <p class="eyebrow">Before you commit</p>
+        <h2>What to expect</h2>
+        <div class="faq">
+          <article><h3>Does it repair failed jobs?</h3><p>No. It detects and reports configured failure conditions. Repairs and business-data reconciliation remain with the job owner.</p></article>
+          <article><h3>Does monitoring replace a backup?</h3><p>No. Monitoring and backup recovery are separate. The open-source project has optional local SQLite backups, but customer-approved off-host encrypted backups and restore testing are needed for production.</p></article>
+          <article><h3>What do we provide?</h3><p>An authorized Docker/Linux environment, an owner for each job, access to read-only output checks, and a supported alert destination. Production access requires TLS.</p></article>
+          <article><h3>What is excluded?</h3><p>Ongoing hosting, 24/7 response, job repair, public-cloud provisioning, paid messaging accounts, and guarantees against undetected failures are not included.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="closing">
+      <div class="wrap">
+        <h2>Start with one job that matters.</h2>
+        <p>Use the qualification checklist to decide whether a small pilot fits your business before committing time or infrastructure.</p>
+        <a class="primary" href="https://github.com/drakeg/madmallard-automation-watchdog/issues/new/choose">Ask about the pilot</a>
+        <p class="smallprint">Do not post private contact information, business files, or API credentials in public GitHub issues.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap"><span>Mad Mallard Solutions · Open-source automation monitoring</span>
+      <a href="https://github.com/drakeg/madmallard-automation-watchdog">Source and license</a>
+    </div>
+  </footer>
+</body>
+</html>
