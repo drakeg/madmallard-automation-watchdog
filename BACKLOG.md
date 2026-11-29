@@ -14,7 +14,7 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 
 - P2: Adopt machine-readable badge conventions from `drakeg/madmallard-repository-standards` when available; do not silently import unverified standards.
 
-- P1: Scheduled encrypted off-host backup after customer hosting/retention requirements are agreed.
+- P1: Configure customer-approved encrypted off-host backup destination, restore drill and independent freshness monitoring; opt-in local scheduling is implemented.
 
 - P2: Add provider-specific webhook formats only if pilot integrations demand them; keep the generic webhook default.
 
