@@ -109,3 +109,7 @@ An isolated, **disabled-by-default** Compose profile runs verified SQLite snapsh
 ### Customer pilot landing page (preview only)
 
 A responsive, dependency-free pilot page is included in [`site/`](site/index.html), with scope, exclusions, an explicitly unvalidated $399 price hypothesis, and a non-sensitive GitHub issue inquiry path. To preview without deploying anything, run `python3 -m http.server 8057 --directory site` from the repo root, then open `http://localhost:8057/`. GitHub Pages publishing and a branded domain are **not configured or verified**. Do not publicly launch, accept payment, or collect sensitive customer details until an appropriate contact and privacy process is approved.
+
+### Verify backup freshness
+
+The optional [read-only freshness checker](scripts/check_backup_freshness.py) reports JSON and exits nonzero when the newest scheduler-owned SQLite snapshot is missing, stale, corrupt, or unsafe. It verifies SQLite integrity and required tables, ignores symlinks and unrelated files, and never writes to the backup directory. Example on an authorized host: `python3 scripts/check_backup_freshness.py --directory ./local-backups --max-age-hours 48`. The monitoring system may invoke it and alert on a nonzero exit. This is not independent monitoring unless run outside the backed-up host; see [backup procedures](docs/SCHEDULED-BACKUPS.md). No external notification service is configured by this feature.
