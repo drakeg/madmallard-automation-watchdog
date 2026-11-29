@@ -11,3 +11,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 - No schema migration, new external Python dependencies or automatic email account provisioning.
 
 - Add on-demand notification history and delivery retry details to operator dashboard (unreleased).
+
+- Add static, accessible pilot landing page and optional public-safe inquiry issue form (unreleased, not deployed).
