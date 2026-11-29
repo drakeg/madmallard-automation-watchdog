@@ -101,3 +101,7 @@ Choose exactly one notification transport per installation. Both transports use 
 ### Dashboard notification history
 
 The authenticated dashboard offers a **History** button for each monitored job. It loads up to 30 notifications only when requested, with active alert age, delivery state, retry count and next attempt. Diagnostic strings are inserted as text, never HTML. The per-job API remains administrator-only.
+
+### Customer pilot landing page (preview only)
+
+A responsive, dependency-free pilot page is included in [`site/`](site/index.html), with scope, exclusions, an explicitly unvalidated $399 price hypothesis, and a non-sensitive GitHub issue inquiry path. To preview without deploying anything, run `python3 -m http.server 8057 --directory site` from the repo root, then open `http://localhost:8057/`. GitHub Pages publishing and a branded domain are **not configured or verified**. Do not publicly launch, accept payment, or collect sensitive customer details until an appropriate contact and privacy process is approved.
