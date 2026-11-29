@@ -1,0 +1,49 @@
+name: "Pilot inquiry (public)"
+description: "Discuss fit for the Five-Job Automation Watchdog pilot without sharing sensitive information."
+title: "[Pilot] Brief workflow fit question"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This GitHub issue is public.** Do not include names of customers,
+        contact details, confidential business information, host addresses,
+        credentials, file contents, or logs. The proposed $399 price is not validated.
+  - type: dropdown
+    id: job-count
+    attributes:
+      label: Number of jobs to monitor
+      options:
+        - "1"
+        - "2–3"
+        - "4–5"
+        - "More than 5 (outside pilot scope)"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Hosting environment
+      options:
+        - "Customer-owned Docker/Linux"
+        - "Other environment"
+        - "Not sure"
+    validations:
+      required: true
+  - type: dropdown
+    id: failure
+    attributes:
+      label: Most important problem
+      options:
+        - "Missed scheduled job"
+        - "Missing or invalid output"
+        - "Failure notification delivery"
+        - "Exploring options"
+    validations:
+      required: true
+  - type: textarea
+    id: general-question
+    attributes:
+      label: General, non-sensitive question
+      description: "Optional. No private details."
+    validations:
+      required: false
