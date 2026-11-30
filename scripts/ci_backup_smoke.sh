@@ -32,4 +32,10 @@ docker run --rm --network none --read-only -e PYTHONDONTWRITEBYTECODE=1 \
   --entrypoint python madmallard-watchdog-backup-smoke \
   /app/scripts/backup.py verify --file "/backups/$(basename "${files[0]}")" \
   | python3 -c 'import json,sys; assert json.load(sys.stdin)["tables"]["events"] == 1'
-echo "Synthetic Docker backup and verification succeeded"
+docker run --rm --network none --read-only -e PYTHONDONTWRITEBYTECODE=1 \
+  --user 10001:10001 \
+  --mount "type=bind,source=$root/backups,target=/backups,readonly" \
+  --entrypoint python madmallard-watchdog-backup-smoke \
+  /app/scripts/check_backup_freshness.py --directory /backups --max-age-hours 48 \
+  | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
+echo "Synthetic Docker backup, verification and freshness checks succeeded"

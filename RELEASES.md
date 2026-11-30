@@ -14,3 +14,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 
 - Add opt-in isolated backup scheduler and verified snapshot rotation; no production/off-host backup configuration or new network service is enabled automatically (unreleased).
 - Add static, accessible pilot landing page and optional public-safe inquiry issue form (unreleased, not deployed).
+
+- Add local read-only backup freshness and integrity check with explicit failing exit codes for external monitoring integration (unreleased).
