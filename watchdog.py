@@ -560,9 +560,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
+
+    def send_png(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_PUT(self):
         if self.path == "/api/admin/branding":
@@ -615,6 +624,24 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, updated)
 
     def do_POST(self):
+        if self.path == "/api/admin/logo":
+            if not self._admin_authorized() or self.headers.get("X-Watchdog-Action") != "upload-logo":
+                return self.send(403, {"error": "Admin authentication and intent header required"})
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlsplit(origin)
+                if parsed.netloc != self.headers.get("Host", "") or parsed.scheme not in ("http", "https"):
+                    return self.send(403, {"error": "Cross-origin upload forbidden"})
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "image/png":
+                return self.send(415, {"error": "PNG image required"})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 45 <= size <= MAX_LOGO_BYTES:
+                    return self.send(413, {"error": "Logo must be 45 bytes to 64 KiB"})
+                saved = save_logo(self.rfile.read(size))
+            except (ValueError, OSError):
+                return self.send(400, {"error": "Invalid PNG logo"})
+            return self.send(200, {"ok": True, "bytes": saved})
         parts = self.path.strip("/").split("/")
         if len(parts) != 3 or parts[0] != "api" or parts[1] not in jobs or parts[2] not in ("start", "success", "failure"):
             return self.send(404, {"error": "Not found"})
@@ -646,6 +673,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/assets/admin.js":
             return self.send(200, ADMIN_JS, "application/javascript")
+        if self.path == "/assets/brand.png":
+            logo = read_logo()
+            return self.send_png(logo) if logo else self.send(404, {"error": "No logo configured"})
         if self.path == "/api/admin/branding":
             return self.send(200, brand_config())
         if self.path.startswith("/api/jobs/") and self.path.endswith("/delivery"):
