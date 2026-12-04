@@ -476,6 +476,32 @@ if (brandForm) {
     }
   });
 }
+const logoForm = document.getElementById('logo-upload');
+if (logoForm) {
+  logoForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const result = document.getElementById('logo-result');
+    const file = document.getElementById('logo-file').files[0];
+    if (!file || file.type !== 'image/png' || file.size > 65536 || file.size < 45) {
+      result.textContent = 'Select a PNG no larger than 64 KiB.'; return;
+    }
+    const button = logoForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/logo', {
+        method: 'POST',
+        headers: {'Content-Type': 'image/png', 'X-Watchdog-Action': 'upload-logo'},
+        body: file
+      });
+      if (!response.ok) throw new Error('Logo upload rejected (HTTP ' + response.status + ')');
+      result.textContent = 'Logo saved. Refresh to see your changes.';
+    } catch (error) {
+      result.textContent = error.message || 'Unable to upload logo';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 document.querySelectorAll('#settings button[data-job]').forEach(button => {
   button.addEventListener('click', async () => {
     const row = button.closest('tr');
@@ -719,11 +745,14 @@ class Handler(BaseHTTPRequestHandler):
         active_brand = brand_config()
         brand_name = html.escape(active_brand["name"])
         accent = active_brand["accent"]
+        has_logo = read_logo() is not None
+        logo_markup = '<img alt="" src="/assets/brand.png" style="max-height:84px;max-width:180px;object-fit:contain">' if has_logo else ''
+        favicon_markup = '<link rel="icon" href="/assets/brand.png" type="image/png">' if has_logo else ''
         page = ('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">'
-                '<title>' + brand_name + '</title><style>:root{--accent:' + accent + '}body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
+                '<title>' + brand_name + '</title>' + favicon_markup + '<style>:root{--accent:' + accent + '}body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
                 'table{border-collapse:collapse;width:100%}td,th{padding:1rem;border-bottom:1px solid #536075;text-align:left}'
                 'table{display:block;overflow-x:auto}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}'
-                'a{color:var(--accent)}[hidden]{display:none!important}h1{color:var(--accent)}</style></head><body><h1>' + brand_name + '</h1>'
+                'a{color:var(--accent)}[hidden]{display:none!important}h1{color:var(--accent)}</style></head><body>' + logo_markup + '<h1>' + brand_name + '</h1>'
                 '<p>Up to five scheduled jobs · completion and output validation</p>'
                 '<p>Notification delivery: ' + str(delivery["pending"]) +
                 ' pending, ' + str(delivery["retrying"]) + ' retrying, ' +
@@ -740,6 +769,9 @@ class Handler(BaseHTTPRequestHandler):
                 html.escape(active_brand["name"], quote=True) + '"></label> '
                 '<label>Accent <input name="accent" type="color" value="' + accent + '"></label> '
                 '<button type="submit">Save brand</button></form><p id="brand-result" role="status" aria-live="polite"></p>'
+                '<form id="logo-upload"><label>Customer logo (PNG, max 64 KiB, 2048 pixels wide/high) '
+                '<input id="logo-file" type="file" accept="image/png" required></label> '
+                '<button type="submit">Upload logo</button></form><p id="logo-result" role="status" aria-live="polite"></p>'
                 '<h2>Job schedules</h2><p>Edit completion interval and grace in seconds; changes persist across restarts.</p>'
                 '<table id="settings"><thead><tr><th>Job</th><th>Interval (s)</th><th>Grace (s)</th><th>Save</th></tr></thead><tbody>'
                 + config_rows + '</tbody></table><p id="result" role="status" aria-live="polite"></p>'
