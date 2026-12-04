@@ -1,5 +1,6 @@
 """Customer identity persistence and notification presentation tests (synthetic only)."""
 import importlib.util
+import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,10 +33,16 @@ class BrandTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     w.update_brand("Acme", "red; background:url(evil)")
                 self.assertEqual(w.brand_config()["name"], "Acme <Ops>")
+                logo = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/cZkAAAAASUVORK5CYII=")
+                self.assertEqual(w.save_logo(logo), len(logo))
+                self.assertEqual(w.read_logo(), logo)
+                with self.assertRaises(ValueError):
+                    w.save_logo(b"<svg/onload=alert(1)>")
                 w.brand.clear()
                 w.jobs.clear()
                 w.init()
                 self.assertEqual(w.brand_config(), {"name": "Acme <Ops>", "accent": "#aabbcc"})
+                self.assertEqual(w.read_logo(), logo)
                 with w.connection() as db:
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM branding").fetchone()[0], 1)
 
