@@ -91,7 +91,7 @@ class AdminApiTests(unittest.TestCase):
         self.assertEqual(json.loads(current)['name'],'Sample Client')
         self.assertEqual(json.loads(current)['accent'],'#66aacc')
         self.assertEqual(self.request(url,'PUT',{'name':'Bad','accent':'red'},extra=headers)[0],400)
-        self.assertEqual(self.request(url,'PUT',{'name':'Bad\\rName','accent':'#ffffff'},extra=headers)[0],400)
+        self.assertEqual(self.request(url,'PUT',{'name':'Bad\rName','accent':'#ffffff'},extra=headers)[0],400)
         self.assertEqual(self.request(url,'PUT',{'name':'Bad','accent':'#ffffff'},extra={**headers,'Origin':'https://not-our-domain.example'})[0],403)
         crafted='<script>alert(1)</script>'
         self.assertEqual(self.request(url,'PUT',{'name':crafted,'accent':'#aabbcc'},extra=headers)[0],200)
