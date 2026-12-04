@@ -67,6 +67,41 @@ def update_brand(name, accent):
     return dict(updated)
 
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_LOGO_BYTES = 65536
+
+
+def validate_logo(data):
+    """Accept small PNG raster images; do not render uploaded SVG/HTML."""
+    if not isinstance(data, bytes) or not 45 <= len(data) <= MAX_LOGO_BYTES:
+        raise ValueError("Logo must be PNG, 45 bytes to 64 KiB")
+    if (not data.startswith(PNG_SIGNATURE) or data[12:16] != b"IHDR" or
+            int.from_bytes(data[8:12], "big") != 13 or
+            data[-12:-8] != b"\x00\x00\x00\x00" or
+            data[-8:-4] != b"IEND"):
+        raise ValueError("Invalid PNG structure")
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    if not (1 <= width <= 2048 and 1 <= height <= 2048):
+        raise ValueError("PNG dimensions out of range")
+    return data
+
+
+def save_logo(data):
+    logo = validate_logo(data)
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        db.execute("INSERT INTO brand_assets(id,logo) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET logo=excluded.logo", (logo,))
+    return len(logo)
+
+
+def read_logo():
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        row = db.execute("SELECT logo FROM brand_assets WHERE id=1").fetchone()
+        return row[0] if row else None
+
+
 def stamp(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
 
@@ -112,6 +147,7 @@ def init():
             job TEXT PRIMARY KEY, interval_seconds INTEGER NOT NULL,
             grace_seconds INTEGER NOT NULL, updated REAL NOT NULL)""")
         db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
         saved_brand = db.execute("SELECT name,accent FROM branding WHERE id=1").fetchone()
         with lock:
             brand.clear()
