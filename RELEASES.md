@@ -17,4 +17,4 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 
 - Add local read-only backup freshness and integrity check with explicit failing exit codes for external monitoring integration (unreleased).
 
-- Add neutral per-installation customer branding with admin-managed name/accent persisted in SQLite and used in dashboard, webhook text and SMTP subject (unreleased).
+- Add neutral per-installation customer branding with admin-managed name/accent and private PNG logo/favicon persisted in SQLite and used in dashboard, webhook text and SMTP subject (unreleased).
