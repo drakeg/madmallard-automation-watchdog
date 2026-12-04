@@ -20,4 +20,4 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 
 - Completed Sprint 2: Authenticated on-demand per-job notification history in dashboard.
 
-- P0 (active Sprint 2): White-label acceptance: neutral app defaults and per-installation configurable name/accent applied to dashboard and notification transports; persist across restarts and test escaping/auth. Logo/favicon assets, branded reports, domain/TLS workflow and integration-specific licensing audit remain P1.
+- P0 (active Sprint 2): White-label acceptance: neutral app defaults and per-installation configurable name/accent/PNG logo applied to dashboard and notification transports; persist across restarts and test escaping/auth. Branded reports, domain/TLS workflow and integration-specific licensing audit remain P1.
