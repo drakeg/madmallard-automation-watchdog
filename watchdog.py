@@ -7,6 +7,7 @@ import html
 import io
 import json
 import os
+import re
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -34,9 +35,37 @@ SMTP_TO = os.getenv("SMTP_TO", "")
 POLL_SECONDS = int(os.getenv("POLL_SECONDS", "5"))
 PORT = int(os.getenv("PORT", "8765"))
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "90"))
+DEFAULT_BRAND = {"name": "Automation Monitor", "accent": "#86daca"}
+brand = dict(DEFAULT_BRAND)
 lock = threading.RLock()
 jobs = {}
 boot_time = time.time()
+
+def brand_config():
+    with lock:
+        return dict(brand)
+
+
+def validate_brand(name, accent):
+    if (not isinstance(name, str) or not 2 <= len(name) <= 60 or
+            any(ord(char) < 32 or ord(char) == 127 for char in name) or
+            name != name.strip()):
+        raise ValueError("Brand name must be 2–60 printable characters")
+    if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        raise ValueError("Accent must be a six-digit hex color")
+    return {"name": name, "accent": accent.lower()}
+
+
+def update_brand(name, accent):
+    updated = validate_brand(name, accent)
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
+        db.execute("""INSERT INTO branding(id,name,accent) VALUES (1,?,?)
+                   ON CONFLICT(id) DO UPDATE SET name=excluded.name, accent=excluded.accent""",
+                   (updated["name"], updated["accent"]))
+        brand.update(updated)
+    return dict(updated)
+
 
 def stamp(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
@@ -82,6 +111,13 @@ def init():
         db.execute("""CREATE TABLE IF NOT EXISTS job_settings (
             job TEXT PRIMARY KEY, interval_seconds INTEGER NOT NULL,
             grace_seconds INTEGER NOT NULL, updated REAL NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
+        saved_brand = db.execute("SELECT name,accent FROM branding WHERE id=1").fetchone()
+        with lock:
+            brand.clear()
+            brand.update(DEFAULT_BRAND)
+            if saved_brand:
+                brand.update(validate_brand(*saved_brand))
         for job in jobs:
             db.execute("INSERT OR IGNORE INTO alerts(job,active) VALUES (?,0)", (job,))
         for ident, interval, grace in db.execute(
@@ -141,7 +177,7 @@ def notify_smtp(job, reason):
     msg = EmailMessage()
     msg["From"] = SMTP_FROM
     msg["To"] = SMTP_TO
-    msg["Subject"] = "Watchdog notification: " + job
+    msg["Subject"] = brand_config()["name"] + ": " + job
     msg.set_content("Job: " + job + "\nReason: " + reason + "\n")
     try:
         # Implicit TLS with default certificate verification; no cleartext fallback.
@@ -166,7 +202,7 @@ def notify(job, reason):
         print("Notification URL must use HTTPS (loopback HTTP allowed for tests)", flush=True)
         return False
     # Only send nonsensitive identifiers/reason, never filenames or records.
-    payload = json.dumps({"text": "Watchdog: " + job + " - " + reason,
+    payload = json.dumps({"text": brand_config()["name"] + ": " + job + " - " + reason,
                           "job": job, "reason": reason}).encode()
     try:
         req = request.Request(WEBHOOK_URL, data=payload,
