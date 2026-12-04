@@ -451,6 +451,69 @@ def export_event_csv(limit=5000):
     return out.getvalue()
 
 
+def branded_report_html():
+    """Printable, operator-only summary; exclude event details and business output."""
+    identity = brand_config()
+    title = html.escape(identity["name"])
+    accent = identity["accent"]  # validated six-digit hex value
+    created = html.escape(stamp(time.time()))
+    logo = '<img src="/assets/brand.png" alt="" class="logo">' if read_logo() is not None else ""
+    with lock, connection() as db:
+        report_rows = []
+        for ident, item in jobs.items():
+            active, reason = db.execute(
+                "SELECT active,reason FROM alerts WHERE job=?", (ident,)
+            ).fetchone()
+            last_good = db.execute(
+                "SELECT MAX(timestamp) FROM events WHERE job=? AND kind='success'", (ident,)
+            ).fetchone()[0]
+            count = db.execute(
+                "SELECT COUNT(*) FROM events WHERE job=?", (ident,)
+            ).fetchone()[0]
+            report_rows.append({
+                "name": item.get("name", ident),
+                "id": ident,
+                "state": "ALERT" if active else "OK",
+                "reason": reason if active else "",
+                "last_good": stamp(last_good) if last_good is not None else "Never",
+                "events": count,
+            })
+    body_rows = "".join(
+        "<tr><td>" + html.escape(str(row["name"])) +
+        "<small>" + html.escape(row["id"]) + "</small></td><td>" +
+        html.escape(row["state"]) + "</td><td>" +
+        html.escape(row["reason"] or "—") + "</td><td>" +
+        html.escape(row["last_good"]) + "</td><td>" +
+        str(row["events"]) + "</td></tr>"
+        for row in report_rows
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width">'
+        '<title>' + title + ' — Monitoring report</title>'
+        '<style>:root{--accent:' + accent + '}'
+        'body{font:15px/1.5 system-ui,sans-serif;max-width:1050px;margin:3rem auto;padding:0 1.5rem;color:#172336}'
+        'h1{color:#172336;font-size:2rem}.logo{max-width:160px;max-height:75px;object-fit:contain}'
+        'header{display:flex;align-items:center;gap:1.5rem;border-bottom:4px solid var(--accent);padding-bottom:1rem}'
+        'small{display:block;color:#536075}table{border-collapse:collapse;width:100%;margin:2rem 0}'
+        'th,td{border-bottom:1px solid #aab5bd;padding:.8rem;text-align:left;vertical-align:top}'
+        'th{background:#e9f0f3}.note{font-size:.88rem;color:#495666}'
+        '.actions{padding:1rem 0}.actions button{padding:.6rem 1.2rem;cursor:pointer}'
+        '@media print{body{margin:0;max-width:none}.actions{display:none}thead{display:table-header-group}'
+        'tr{break-inside:avoid}@page{margin:15mm}}</style></head><body>'
+        '<header>' + logo + '<div><h1>' + title + '</h1><p>Automation monitoring summary</p></div></header>'
+        '<p class="note">Generated (UTC): ' + created + '</p>'
+        '<div class="actions">Use your browser’s Print command to print or save as PDF.</div>'
+        '<table><thead><tr><th>Job</th><th>State</th><th>Alert reason</th>'
+        '<th>Last validated success (UTC)</th><th>Recorded events</th></tr></thead>'
+        '<tbody>' + body_rows + '</tbody></table>'
+        '<p class="note">Summary of configured monitoring evidence only. '
+        'File contents, credentials, heartbeat tokens and individual event details are excluded. '
+        'An OK monitoring state does not guarantee business-output accuracy.</p>'
+        '</body></html>'
+    )
+
+
 ADMIN_JS = """const brandForm = document.getElementById('branding');
 if (brandForm) {
   brandForm.addEventListener('submit', async event => {
@@ -708,12 +771,14 @@ class Handler(BaseHTTPRequestHandler):
             parts = self.path.strip("/").split("/")
             if len(parts) == 4 and parts[2] in jobs:
                 return self.send(200, job_delivery_history(parts[2]))
-        if self.path not in ("/", "/api/status", "/api/report.csv", "/api/admin/jobs"):
+        if self.path not in ("/", "/api/status", "/api/report.csv", "/api/report.html", "/api/admin/jobs"):
             return self.send(404, {"error": "Not found"})
         if self.path == "/api/admin/jobs":
             return self.send(200, {"jobs": public_job_config()})
         if self.path == "/api/report.csv":
             return self.send(200, export_event_csv(), "text/csv")
+        if self.path == "/api/report.html":
+            return self.send(200, branded_report_html(), "text/html")
         with lock, connection() as db:
             snapshot = []
             for ident, job in jobs.items():
@@ -775,7 +840,8 @@ class Handler(BaseHTTPRequestHandler):
                 '<h2>Job schedules</h2><p>Edit completion interval and grace in seconds; changes persist across restarts.</p>'
                 '<table id="settings"><thead><tr><th>Job</th><th>Interval (s)</th><th>Grace (s)</th><th>Save</th></tr></thead><tbody>'
                 + config_rows + '</tbody></table><p id="result" role="status" aria-live="polite"></p>'
-                '<p><a href="/api/report.csv">Export event evidence (CSV)</a></p>'
+                '<p><a href="/api/report.csv">Export event evidence (CSV)</a> · '
+                '<a href="/api/report.html">Print branded monitoring summary</a></p>'
                 '<p>Use the History button to inspect up to 30 recent notifications per job.</p>'
                 '<script src="/assets/admin.js" defer></script></body></html>')
         return self.send(200, page, "text/html")
