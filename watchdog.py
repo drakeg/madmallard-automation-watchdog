@@ -415,7 +415,32 @@ def export_event_csv(limit=5000):
     return out.getvalue()
 
 
-ADMIN_JS = """document.querySelectorAll('#settings button[data-job]').forEach(button => {
+ADMIN_JS = """const brandForm = document.getElementById('branding');
+if (brandForm) {
+  brandForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const result = document.getElementById('brand-result');
+    const button = brandForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/branding', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json', 'X-Watchdog-Action': 'update-branding'},
+        body: JSON.stringify({
+          name: brandForm.elements.namedItem('name').value,
+          accent: brandForm.elements.namedItem('accent').value
+        })
+      });
+      if (!response.ok) throw new Error('Brand update rejected (HTTP ' + response.status + ')');
+      result.textContent = 'Brand saved. Refresh to see your changes.';
+    } catch (error) {
+      result.textContent = error.message || 'Unable to update branding';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+document.querySelectorAll('#settings button[data-job]').forEach(button => {
   button.addEventListener('click', async () => {
     const row = button.closest('tr');
     const interval = Number(row.querySelector('[data-field=interval_seconds]').value);
@@ -625,11 +650,14 @@ class Handler(BaseHTTPRequestHandler):
             '" aria-controls="delivery-panel">History</button></td></tr>'
             for item in snapshot
         )
-        page = ('<!doctype html><html><head><meta name="viewport" content="width=device-width">'
-                '<title>Mad Mallard Watchdog</title><style>body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
+        active_brand = brand_config()
+        brand_name = html.escape(active_brand["name"])
+        accent = active_brand["accent"]
+        page = ('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">'
+                '<title>' + brand_name + '</title><style>:root{--accent:' + accent + '}body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
                 'table{border-collapse:collapse;width:100%}td,th{padding:1rem;border-bottom:1px solid #536075;text-align:left}'
-                'table{display:block;overflow-x:auto}button{cursor:pointer}button:focus-visible{outline:3px solid #86daca}'
-                'a{color:#86daca}[hidden]{display:none!important}h1{color:#86daca}</style></head><body><h1>Mad Mallard Automation Watchdog</h1>'
+                'table{display:block;overflow-x:auto}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}'
+                'a{color:var(--accent)}[hidden]{display:none!important}h1{color:var(--accent)}</style></head><body><h1>' + brand_name + '</h1>'
                 '<p>Up to five scheduled jobs · completion and output validation</p>'
                 '<p>Notification delivery: ' + str(delivery["pending"]) +
                 ' pending, ' + str(delivery["retrying"]) + ' retrying, ' +
@@ -641,6 +669,11 @@ class Handler(BaseHTTPRequestHandler):
                 '<table id="delivery-table" hidden><thead><tr><th>Created (UTC)</th><th>Reason</th>'
                 '<th>Delivery</th><th>Attempts</th><th>Next attempt (UTC)</th></tr></thead>'
                 '<tbody id="delivery-rows"></tbody></table></section>'
+                '<h2>Brand settings</h2><p>Customize this installation without editing source files.</p>'
+                '<form id="branding"><label>Display name <input name="name" maxlength="60" minlength="2" required value="' +
+                html.escape(active_brand["name"], quote=True) + '"></label> '
+                '<label>Accent <input name="accent" type="color" value="' + accent + '"></label> '
+                '<button type="submit">Save brand</button></form><p id="brand-result" role="status" aria-live="polite"></p>'
                 '<h2>Job schedules</h2><p>Edit completion interval and grace in seconds; changes persist across restarts.</p>'
                 '<table id="settings"><thead><tr><th>Job</th><th>Interval (s)</th><th>Grace (s)</th><th>Save</th></tr></thead><tbody>'
                 + config_rows + '</tbody></table><p id="result" role="status" aria-live="polite"></p>'
