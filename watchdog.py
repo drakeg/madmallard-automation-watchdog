@@ -504,6 +504,27 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_PUT(self):
+        if self.path == "/api/admin/branding":
+            if not self._admin_authorized() or self.headers.get("X-Watchdog-Action") != "update-branding":
+                return self.send(403, {"error": "Admin authentication and intent header required"})
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                return self.send(415, {"error": "JSON required"})
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlsplit(origin)
+                if parsed.netloc != self.headers.get("Host", "") or parsed.scheme not in ("http", "https"):
+                    return self.send(403, {"error": "Cross-origin change forbidden"})
+            try:
+                count = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= count <= 2048:
+                    return self.send(413, {"error": "Invalid request length"})
+                payload = json.loads(self.rfile.read(count))
+                if not isinstance(payload, dict) or set(payload) != {"name", "accent"}:
+                    raise ValueError("Unexpected branding fields")
+                updated = update_brand(payload["name"], payload["accent"])
+            except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                return self.send(400, {"error": "Invalid branding: name (2–60 chars), six-digit hex accent"})
+            return self.send(200, updated)
         parts = self.path.strip("/").split("/")
         if len(parts) != 4 or parts[:3] != ["api", "admin", "jobs"] or parts[3] not in jobs:
             return self.send(404, {"error": "Not found"})
@@ -564,6 +585,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/assets/admin.js":
             return self.send(200, ADMIN_JS, "application/javascript")
+        if self.path == "/api/admin/branding":
+            return self.send(200, brand_config())
         if self.path.startswith("/api/jobs/") and self.path.endswith("/delivery"):
             parts = self.path.strip("/").split("/")
             if len(parts) == 4 and parts[2] in jobs:
