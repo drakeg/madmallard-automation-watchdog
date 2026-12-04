@@ -19,3 +19,5 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 - P2: Add provider-specific webhook formats only if pilot integrations demand them; keep the generic webhook default.
 
 - Completed Sprint 2: Authenticated on-demand per-job notification history in dashboard.
+
+- P0 (active Sprint 2): White-label acceptance: neutral app defaults and per-installation configurable name/accent/PNG logo applied to dashboard and notification transports; persist across restarts and test escaping/auth. Branded reports, domain/TLS workflow and integration-specific licensing audit remain P1.

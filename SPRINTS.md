@@ -42,6 +42,9 @@
 - [ ] Feedback and time-to-delivery tracking
 - [ ] Go/no-go decision based on written pilot acceptance
 
+- [x] Start white-label customer branding: persisted display name/accent/logo and branded dashboard, webhook and SMTP content
+- [ ] Additional branded reports, TLS/domain deployment workflow
+
 ## Later backlog
 - [ ] Multi-host installation
 - [ ] Scheduler-specific adapters (cron, systemd timers, container jobs)

@@ -7,6 +7,7 @@ import html
 import io
 import json
 import os
+import re
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -34,9 +35,72 @@ SMTP_TO = os.getenv("SMTP_TO", "")
 POLL_SECONDS = int(os.getenv("POLL_SECONDS", "5"))
 PORT = int(os.getenv("PORT", "8765"))
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "90"))
+DEFAULT_BRAND = {"name": "Automation Monitor", "accent": "#86daca"}
+brand = dict(DEFAULT_BRAND)
 lock = threading.RLock()
 jobs = {}
 boot_time = time.time()
+
+def brand_config():
+    with lock:
+        return dict(brand)
+
+
+def validate_brand(name, accent):
+    if (not isinstance(name, str) or not 2 <= len(name) <= 60 or
+            any(ord(char) < 32 or ord(char) == 127 for char in name) or
+            name != name.strip()):
+        raise ValueError("Brand name must be 2–60 printable characters")
+    if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        raise ValueError("Accent must be a six-digit hex color")
+    return {"name": name, "accent": accent.lower()}
+
+
+def update_brand(name, accent):
+    updated = validate_brand(name, accent)
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
+        db.execute("""INSERT INTO branding(id,name,accent) VALUES (1,?,?)
+                   ON CONFLICT(id) DO UPDATE SET name=excluded.name, accent=excluded.accent""",
+                   (updated["name"], updated["accent"]))
+        brand.update(updated)
+    return dict(updated)
+
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_LOGO_BYTES = 65536
+
+
+def validate_logo(data):
+    """Accept small PNG raster images; do not render uploaded SVG/HTML."""
+    if not isinstance(data, bytes) or not 45 <= len(data) <= MAX_LOGO_BYTES:
+        raise ValueError("Logo must be PNG, 45 bytes to 64 KiB")
+    if (not data.startswith(PNG_SIGNATURE) or data[12:16] != b"IHDR" or
+            int.from_bytes(data[8:12], "big") != 13 or
+            data[-12:-8] != b"\x00\x00\x00\x00" or
+            data[-8:-4] != b"IEND"):
+        raise ValueError("Invalid PNG structure")
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    if not (1 <= width <= 2048 and 1 <= height <= 2048):
+        raise ValueError("PNG dimensions out of range")
+    return data
+
+
+def save_logo(data):
+    logo = validate_logo(data)
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        db.execute("INSERT INTO brand_assets(id,logo) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET logo=excluded.logo", (logo,))
+    return len(logo)
+
+
+def read_logo():
+    with lock, connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        row = db.execute("SELECT logo FROM brand_assets WHERE id=1").fetchone()
+        return row[0] if row else None
+
 
 def stamp(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
@@ -82,6 +146,14 @@ def init():
         db.execute("""CREATE TABLE IF NOT EXISTS job_settings (
             job TEXT PRIMARY KEY, interval_seconds INTEGER NOT NULL,
             grace_seconds INTEGER NOT NULL, updated REAL NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        saved_brand = db.execute("SELECT name,accent FROM branding WHERE id=1").fetchone()
+        with lock:
+            brand.clear()
+            brand.update(DEFAULT_BRAND)
+            if saved_brand:
+                brand.update(validate_brand(*saved_brand))
         for job in jobs:
             db.execute("INSERT OR IGNORE INTO alerts(job,active) VALUES (?,0)", (job,))
         for ident, interval, grace in db.execute(
@@ -141,7 +213,7 @@ def notify_smtp(job, reason):
     msg = EmailMessage()
     msg["From"] = SMTP_FROM
     msg["To"] = SMTP_TO
-    msg["Subject"] = "Watchdog notification: " + job
+    msg["Subject"] = brand_config()["name"] + ": " + job
     msg.set_content("Job: " + job + "\nReason: " + reason + "\n")
     try:
         # Implicit TLS with default certificate verification; no cleartext fallback.
@@ -166,7 +238,7 @@ def notify(job, reason):
         print("Notification URL must use HTTPS (loopback HTTP allowed for tests)", flush=True)
         return False
     # Only send nonsensitive identifiers/reason, never filenames or records.
-    payload = json.dumps({"text": "Watchdog: " + job + " - " + reason,
+    payload = json.dumps({"text": brand_config()["name"] + ": " + job + " - " + reason,
                           "job": job, "reason": reason}).encode()
     try:
         req = request.Request(WEBHOOK_URL, data=payload,
@@ -379,7 +451,58 @@ def export_event_csv(limit=5000):
     return out.getvalue()
 
 
-ADMIN_JS = """document.querySelectorAll('#settings button[data-job]').forEach(button => {
+ADMIN_JS = """const brandForm = document.getElementById('branding');
+if (brandForm) {
+  brandForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const result = document.getElementById('brand-result');
+    const button = brandForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/branding', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json', 'X-Watchdog-Action': 'update-branding'},
+        body: JSON.stringify({
+          name: brandForm.elements.namedItem('name').value,
+          accent: brandForm.elements.namedItem('accent').value
+        })
+      });
+      if (!response.ok) throw new Error('Brand update rejected (HTTP ' + response.status + ')');
+      result.textContent = 'Brand saved. Refresh to see your changes.';
+    } catch (error) {
+      result.textContent = error.message || 'Unable to update branding';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+const logoForm = document.getElementById('logo-upload');
+if (logoForm) {
+  logoForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const result = document.getElementById('logo-result');
+    const file = document.getElementById('logo-file').files[0];
+    if (!file || file.type !== 'image/png' || file.size > 65536 || file.size < 45) {
+      result.textContent = 'Select a PNG no larger than 64 KiB.'; return;
+    }
+    const button = logoForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/logo', {
+        method: 'POST',
+        headers: {'Content-Type': 'image/png', 'X-Watchdog-Action': 'upload-logo'},
+        body: file
+      });
+      if (!response.ok) throw new Error('Logo upload rejected (HTTP ' + response.status + ')');
+      result.textContent = 'Logo saved. Refresh to see your changes.';
+    } catch (error) {
+      result.textContent = error.message || 'Unable to upload logo';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+document.querySelectorAll('#settings button[data-job]').forEach(button => {
   button.addEventListener('click', async () => {
     const row = button.closest('tr');
     const interval = Number(row.querySelector('[data-field=interval_seconds]').value);
@@ -463,11 +586,41 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
+    def send_png(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_PUT(self):
+        if self.path == "/api/admin/branding":
+            if not self._admin_authorized() or self.headers.get("X-Watchdog-Action") != "update-branding":
+                return self.send(403, {"error": "Admin authentication and intent header required"})
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                return self.send(415, {"error": "JSON required"})
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlsplit(origin)
+                if parsed.netloc != self.headers.get("Host", "") or parsed.scheme not in ("http", "https"):
+                    return self.send(403, {"error": "Cross-origin change forbidden"})
+            try:
+                count = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= count <= 2048:
+                    return self.send(413, {"error": "Invalid request length"})
+                payload = json.loads(self.rfile.read(count))
+                if not isinstance(payload, dict) or set(payload) != {"name", "accent"}:
+                    raise ValueError("Unexpected branding fields")
+                updated = update_brand(payload["name"], payload["accent"])
+            except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                return self.send(400, {"error": "Invalid branding: name (2–60 chars), six-digit hex accent"})
+            return self.send(200, updated)
         parts = self.path.strip("/").split("/")
         if len(parts) != 4 or parts[:3] != ["api", "admin", "jobs"] or parts[3] not in jobs:
             return self.send(404, {"error": "Not found"})
@@ -497,6 +650,24 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, updated)
 
     def do_POST(self):
+        if self.path == "/api/admin/logo":
+            if not self._admin_authorized() or self.headers.get("X-Watchdog-Action") != "upload-logo":
+                return self.send(403, {"error": "Admin authentication and intent header required"})
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlsplit(origin)
+                if parsed.netloc != self.headers.get("Host", "") or parsed.scheme not in ("http", "https"):
+                    return self.send(403, {"error": "Cross-origin upload forbidden"})
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "image/png":
+                return self.send(415, {"error": "PNG image required"})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 45 <= size <= MAX_LOGO_BYTES:
+                    return self.send(413, {"error": "Logo must be 45 bytes to 64 KiB"})
+                saved = save_logo(self.rfile.read(size))
+            except (ValueError, OSError):
+                return self.send(400, {"error": "Invalid PNG logo"})
+            return self.send(200, {"ok": True, "bytes": saved})
         parts = self.path.strip("/").split("/")
         if len(parts) != 3 or parts[0] != "api" or parts[1] not in jobs or parts[2] not in ("start", "success", "failure"):
             return self.send(404, {"error": "Not found"})
@@ -528,6 +699,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/assets/admin.js":
             return self.send(200, ADMIN_JS, "application/javascript")
+        if self.path == "/assets/brand.png":
+            logo = read_logo()
+            return self.send_png(logo) if logo else self.send(404, {"error": "No logo configured"})
+        if self.path == "/api/admin/branding":
+            return self.send(200, brand_config())
         if self.path.startswith("/api/jobs/") and self.path.endswith("/delivery"):
             parts = self.path.strip("/").split("/")
             if len(parts) == 4 and parts[2] in jobs:
@@ -566,11 +742,17 @@ class Handler(BaseHTTPRequestHandler):
             '" aria-controls="delivery-panel">History</button></td></tr>'
             for item in snapshot
         )
-        page = ('<!doctype html><html><head><meta name="viewport" content="width=device-width">'
-                '<title>Mad Mallard Watchdog</title><style>body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
+        active_brand = brand_config()
+        brand_name = html.escape(active_brand["name"])
+        accent = active_brand["accent"]
+        has_logo = read_logo() is not None
+        logo_markup = '<img alt="" src="/assets/brand.png" style="max-height:84px;max-width:180px;object-fit:contain">' if has_logo else ''
+        favicon_markup = '<link rel="icon" href="/assets/brand.png" type="image/png">' if has_logo else ''
+        page = ('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">'
+                '<title>' + brand_name + '</title>' + favicon_markup + '<style>:root{--accent:' + accent + '}body{font:16px system-ui;margin:3rem;background:#101827;color:#eee}'
                 'table{border-collapse:collapse;width:100%}td,th{padding:1rem;border-bottom:1px solid #536075;text-align:left}'
-                'table{display:block;overflow-x:auto}button{cursor:pointer}button:focus-visible{outline:3px solid #86daca}'
-                'a{color:#86daca}[hidden]{display:none!important}h1{color:#86daca}</style></head><body><h1>Mad Mallard Automation Watchdog</h1>'
+                'table{display:block;overflow-x:auto}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}'
+                'a{color:var(--accent)}[hidden]{display:none!important}h1{color:var(--accent)}</style></head><body>' + logo_markup + '<h1>' + brand_name + '</h1>'
                 '<p>Up to five scheduled jobs · completion and output validation</p>'
                 '<p>Notification delivery: ' + str(delivery["pending"]) +
                 ' pending, ' + str(delivery["retrying"]) + ' retrying, ' +
@@ -582,6 +764,14 @@ class Handler(BaseHTTPRequestHandler):
                 '<table id="delivery-table" hidden><thead><tr><th>Created (UTC)</th><th>Reason</th>'
                 '<th>Delivery</th><th>Attempts</th><th>Next attempt (UTC)</th></tr></thead>'
                 '<tbody id="delivery-rows"></tbody></table></section>'
+                '<h2>Brand settings</h2><p>Customize this installation without editing source files.</p>'
+                '<form id="branding"><label>Display name <input name="name" maxlength="60" minlength="2" required value="' +
+                html.escape(active_brand["name"], quote=True) + '"></label> '
+                '<label>Accent <input name="accent" type="color" value="' + accent + '"></label> '
+                '<button type="submit">Save brand</button></form><p id="brand-result" role="status" aria-live="polite"></p>'
+                '<form id="logo-upload"><label>Customer logo (PNG, max 64 KiB, 2048 pixels wide/high) '
+                '<input id="logo-file" type="file" accept="image/png" required></label> '
+                '<button type="submit">Upload logo</button></form><p id="logo-result" role="status" aria-live="polite"></p>'
                 '<h2>Job schedules</h2><p>Edit completion interval and grace in seconds; changes persist across restarts.</p>'
                 '<table id="settings"><thead><tr><th>Job</th><th>Interval (s)</th><th>Grace (s)</th><th>Save</th></tr></thead><tbody>'
                 + config_rows + '</tbody></table><p id="result" role="status" aria-live="polite"></p>'
