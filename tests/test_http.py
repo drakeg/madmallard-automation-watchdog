@@ -80,6 +80,32 @@ class AdminApiTests(unittest.TestCase):
         self.assertIn("cell.textContent =",script)
         self.assertNotIn("innerHTML",script)
 
+    def test_branding_api_and_dashboard_escape(self):
+        url='/api/admin/branding'
+        headers={'Content-Type':'application/json','X-Watchdog-Action':'update-branding'}
+        self.assertEqual(self.request(url,authorized=False)[0],401)
+        self.assertEqual(self.request(url,'PUT',{'name':'Sample Client','accent':'#66aacc'})[0],403)
+        self.assertEqual(self.request(url,'PUT',{'name':'Sample Client','accent':'#66aacc'},extra=headers)[0],200)
+        status, current = self.request(url)
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(current)['name'],'Sample Client')
+        self.assertEqual(json.loads(current)['accent'],'#66aacc')
+        self.assertEqual(self.request(url,'PUT',{'name':'Bad','accent':'red'},extra=headers)[0],400)
+        self.assertEqual(self.request(url,'PUT',{'name':'Bad\\rName','accent':'#ffffff'},extra=headers)[0],400)
+        self.assertEqual(self.request(url,'PUT',{'name':'Bad','accent':'#ffffff'},extra={**headers,'Origin':'https://not-our-domain.example'})[0],403)
+        crafted='<script>alert(1)</script>'
+        self.assertEqual(self.request(url,'PUT',{'name':crafted,'accent':'#aabbcc'},extra=headers)[0],200)
+        status, page = self.request('/')
+        self.assertEqual(status,200)
+        self.assertIn('&lt;script&gt;',page)
+        self.assertNotIn(crafted,page)
+        self.assertIn('id="branding"',page)
+        self.assertIn('var(--accent)',page)
+        script=self.request('/assets/admin.js')[1]
+        self.assertIn('update-branding',script)
+        self.assertNotIn('innerHTML',script)
+        self.assertEqual(self.request(url,'PUT',{'name':'Automation Monitor','accent':'#86daca'},extra=headers)[0],200)
+
     def test_invalid_configuration_fails_closed(self):
         headers={'Content-Type':'application/json','X-Watchdog-Action':'update-schedule'}
         self.assertEqual(self.request('/api/admin/jobs/feed','PUT',{'interval_seconds':0,'grace_seconds':0},extra=headers)[0],400)
