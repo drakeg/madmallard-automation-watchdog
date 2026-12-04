@@ -106,6 +106,36 @@ class AdminApiTests(unittest.TestCase):
         self.assertNotIn('innerHTML',script)
         self.assertEqual(self.request(url,'PUT',{'name':'Automation Monitor','accent':'#86daca'},extra=headers)[0],200)
 
+    def test_customer_logo_upload_is_authenticated_and_served_privately(self):
+        import base64 as b64
+        logo = b64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/cZkAAAAASUVORK5CYII=")
+        url = self.base + "/api/admin/logo"
+        from urllib.request import Request, urlopen
+        from urllib.error import HTTPError
+        for headers, data, expected in [
+            ({'Content-Type':'image/png'}, logo, 403),
+            ({'Authorization':self.auth,'Content-Type':'image/png','X-Watchdog-Action':'upload-logo',
+              'Origin':'https://untrusted.example'}, logo, 403),
+            ({'Authorization':self.auth,'Content-Type':'image/svg+xml','X-Watchdog-Action':'upload-logo'}, logo, 415),
+            ({'Authorization':self.auth,'Content-Type':'image/png','X-Watchdog-Action':'upload-logo'}, b'<svg/>', 413)
+        ]:
+            with self.assertRaises(HTTPError) as cm:
+                urlopen(Request(url, data=data, headers=headers, method='POST'), timeout=3)
+            self.assertEqual(cm.exception.code, expected)
+        headers={'Authorization':self.auth,'Content-Type':'image/png','X-Watchdog-Action':'upload-logo'}
+        with urlopen(Request(url, data=logo, headers=headers, method='POST'),timeout=3) as response:
+            self.assertEqual(response.status,200)
+        with urlopen(Request(self.base+'/assets/brand.png',headers={'Authorization':self.auth}), timeout=3) as response:
+            self.assertEqual(response.headers['Content-Type'],'image/png')
+            self.assertEqual(response.read(),logo)
+        with self.assertRaises(HTTPError) as cm:
+            urlopen(self.base+'/assets/brand.png',timeout=3)
+        self.assertEqual(cm.exception.code,401)
+        status,page=self.request('/')
+        self.assertEqual(status,200)
+        self.assertIn('href="/assets/brand.png"',page)
+        self.assertIn('id="logo-upload"',page)
+
     def test_invalid_configuration_fails_closed(self):
         headers={'Content-Type':'application/json','X-Watchdog-Action':'update-schedule'}
         self.assertEqual(self.request('/api/admin/jobs/feed','PUT',{'interval_seconds':0,'grace_seconds':0},extra=headers)[0],400)
