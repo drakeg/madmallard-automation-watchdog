@@ -20,3 +20,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 - Add neutral per-installation customer branding with admin-managed name/accent and private PNG logo/favicon persisted in SQLite and used in dashboard, webhook text and SMTP subject (unreleased).
 
 - Add customer-branded, browser-printable monitoring summary with authenticated access, validated output timestamps and redacted evidence (unreleased).
+
+- Add optional customer-domain TLS packaging with pinned Caddy proxy, isolated backend and synthetic HTTPS integration test (unreleased; no public deployment automatically enabled).
