@@ -5,7 +5,7 @@
 | P0 | CI lint/test/Compose validation | 0 | PR checks green |
 | P0 | Harden dashboard auth for browsers | 1 | Browser Basic auth implemented; TLS required for customer use |
 | P0 | Webhook delivery retries and audit | 1 | Recovery notification and restart-safe retries tested; retention and aggregate metrics implemented; per-job delivery audit and alert age implemented; online backup verified; off-host automation pending |
-| P1 | Report export | 1 | Admin-only redacted CSV implemented; printable summary pending |
+| P1 | Report export | 1 | Admin-only redacted CSV and customer-branded printable summary implemented; branded downloadable PDF remains optional |
 | P1 | Client runbook | 1 | Recovery and customer handoff checklist documented |
 | P1 | Pilot landing page | 2 | Static responsive page + safe inquiry form implemented; actual publication and contact workflow pending |
 | P2 | Kubernetes/EKS templates | Later | No cloud provisioning by default |
@@ -21,3 +21,5 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 - Completed Sprint 2: Authenticated on-demand per-job notification history in dashboard.
 
 - P0 (active Sprint 2): White-label acceptance: neutral app defaults and per-installation configurable name/accent/PNG logo applied to dashboard and notification transports; persist across restarts and test escaping/auth. Branded reports, domain/TLS workflow and integration-specific licensing audit remain P1.
+
+- Completed Sprint 2: Admin-only printable customer-branded monitoring report with escaped labels and no raw business output.

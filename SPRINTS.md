@@ -43,7 +43,8 @@
 - [ ] Go/no-go decision based on written pilot acceptance
 
 - [x] Start white-label customer branding: persisted display name/accent/logo and branded dashboard, webhook and SMTP content
-- [ ] Additional branded reports, TLS/domain deployment workflow
+- [x] Admin-only printable HTML monitoring summary with customer branding and redacted evidence
+- [ ] TLS/domain deployment workflow and optional fully generated PDF export
 
 ## Later backlog
 - [ ] Multi-host installation

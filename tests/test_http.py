@@ -136,6 +136,42 @@ class AdminApiTests(unittest.TestCase):
         self.assertIn('href="/assets/brand.png"',page)
         self.assertIn('id="logo-upload"',page)
 
+    def test_branded_printable_report_is_private_and_redacted(self):
+        self.assertEqual(self.request('/api/report.html',authorized=False)[0],401)
+        headers={'Content-Type':'application/json','X-Watchdog-Action':'update-branding'}
+        try:
+            status, data=self.request('/api/admin/branding','PUT',
+                {'name':'Acme <Testing>','accent':'#667788'},extra=headers)
+            self.assertEqual(status,200)
+            with w.connection() as db:
+                db.execute("INSERT INTO events(job,kind,timestamp,details) VALUES (?,?,?,?)",
+                           ("feed","success",1000000000,"sensitive-raw-output-should-not-appear"))
+                db.execute("UPDATE alerts SET active=1,reason=? WHERE job=?",
+                           ("Untrusted <script>alert(1)</script>", "feed"))
+            status,page=self.request('/api/report.html')
+            self.assertEqual(status,200)
+            self.assertIn('<title>Acme &lt;Testing&gt; — Monitoring report</title>',page)
+            self.assertIn('#667788',page)
+            from unittest.mock import patch
+            with patch.object(w, 'read_logo', return_value=b'fake-logo-for-rendering'):
+                status, branded_page=self.request('/api/report.html')
+                self.assertEqual(status,200)
+                self.assertIn('src="/assets/brand.png"',branded_page)
+            self.assertIn('Untrusted &lt;script&gt;alert(1)&lt;/script&gt;',page)
+            self.assertNotIn('Untrusted <script>',page)
+            self.assertNotIn('sensitive-raw-output-should-not-appear',page)
+            self.assertNotIn(w.ADMIN_TOKEN,page)
+            self.assertIn('Recorded events',page)
+            self.assertIn('Last validated success',page)
+            self.assertIn('Print branded monitoring summary',self.request('/')[1])
+            self.assertNotIn('onclick=',page)
+        finally:
+            with w.connection() as db:
+                db.execute("UPDATE alerts SET active=0,reason=NULL WHERE job='feed'")
+                db.execute("DELETE FROM events WHERE details='sensitive-raw-output-should-not-appear'")
+            self.request('/api/admin/branding','PUT',
+                         {'name':'Automation Monitor','accent':'#86daca'},extra=headers)
+
     def test_invalid_configuration_fails_closed(self):
         headers={'Content-Type':'application/json','X-Watchdog-Action':'update-schedule'}
         self.assertEqual(self.request('/api/admin/jobs/feed','PUT',{'interval_seconds':0,'grace_seconds':0},extra=headers)[0],400)
