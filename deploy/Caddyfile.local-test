@@ -1,0 +1,9 @@
+localhost {
+    tls internal
+    reverse_proxy watchdog:8765
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+}

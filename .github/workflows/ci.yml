@@ -15,4 +15,6 @@ jobs:
       - run: cp .env.example .env && cp jobs.example.json jobs.json && docker compose config -q
       - run: docker compose --profile backup config -q
       - run: bash scripts/ci_backup_smoke.sh
+      - run: WATCHDOG_DOMAIN=monitor.example.com ACME_EMAIL=ci@example.invalid docker compose -f compose.yml -f compose.tls.yml config -q
+      - run: bash scripts/ci_tls_smoke.sh
       - run: python scripts/validate_badges.py

@@ -1,0 +1,13 @@
+{
+    email {$ACME_EMAIL}
+}
+{$WATCHDOG_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy watchdog:8765
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Strict-Transport-Security "max-age=31536000"
+    }
+}

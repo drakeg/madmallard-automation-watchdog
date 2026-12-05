@@ -23,3 +23,6 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 - P0 (active Sprint 2): White-label acceptance: neutral app defaults and per-installation configurable name/accent/PNG logo applied to dashboard and notification transports; persist across restarts and test escaping/auth. Branded reports, domain/TLS workflow and integration-specific licensing audit remain P1.
 
 - Completed Sprint 2: Admin-only printable customer-branded monitoring report with escaped labels and no raw business output.
+
+- Completed Sprint 2: Optional customer-domain HTTPS Compose deployment with loopback backend, pinned Caddy reverse proxy, persistent certificates, synthetic TLS integration test, onboarding and rollback guide. External access remains opt-in.
+- P1: Add customer-approved access gateway or MFA/SSO support for public internet deployments; production DNS, ACME issuance and proxy failure alerting remain unverified.
