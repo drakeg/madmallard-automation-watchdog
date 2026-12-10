@@ -1,0 +1,19 @@
+# LOCAL SYNTHETIC TEST ONLY. Do not use this test service for customers.
+services:
+  proxy:
+    depends_on:
+      watchdog:
+        condition: service_healthy
+      auth-stub:
+        condition: service_started
+    volumes: !override
+      - ./deploy/Caddyfile.auth-gateway.test:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+  auth-stub:
+    image: python:3.13-slim
+    network_mode: !reset null
+    networks: [customer-private]
+    command: ["python", "-u", "/test/auth_stub.py"]
+    volumes:
+      - ./tests/auth_stub.py:/test/auth_stub.py:ro

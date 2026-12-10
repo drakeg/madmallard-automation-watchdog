@@ -45,7 +45,8 @@
 - [x] Start white-label customer branding: persisted display name/accent/logo and branded dashboard, webhook and SMTP content
 - [x] Admin-only printable HTML monitoring summary with customer branding and redacted evidence
 - [x] Opt-in customer-domain/TLS Compose overlay with pinned Caddy proxy and isolated HTTPS smoke test
-- [ ] Customer access gateway/MFA requirements and optional fully generated PDF export
+- [x] Opt-in external identity gateway in front of TLS deployment with dual-auth and fail-closed integration tests
+- [ ] Production identity provider integration and user-acceptance verification; optional fully generated PDF export
 
 ## Later backlog
 - [ ] Multi-host installation

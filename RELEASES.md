@@ -22,3 +22,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 - Add customer-branded, browser-printable monitoring summary with authenticated access, validated output timestamps and redacted evidence (unreleased).
 
 - Add optional customer-domain TLS packaging with pinned Caddy proxy, isolated backend and synthetic HTTPS integration test (unreleased; no public deployment automatically enabled).
+
+- Add optional external-identity forward-auth overlay and fail-closed HTTPS integration tests, without modifying default deployments (unreleased).
