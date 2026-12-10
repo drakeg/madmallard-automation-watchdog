@@ -1,0 +1,11 @@
+# Optional customer-managed identity gateway, layered on the TLS overlay.
+# Requires compose.yml + compose.tls.yml; never used by default.
+services:
+  proxy:
+    environment:
+      AUTH_GATEWAY_UPSTREAM: "${AUTH_GATEWAY_UPSTREAM:?Set gateway upstream e.g. http://authelia:9091}"
+      AUTH_GATEWAY_VERIFY_PATH: "${AUTH_GATEWAY_VERIFY_PATH:-/api/authz/forward-auth}"
+    volumes: !override
+      - ./deploy/Caddyfile.auth-gateway:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

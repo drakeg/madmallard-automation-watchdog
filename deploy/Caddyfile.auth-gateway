@@ -1,0 +1,19 @@
+{
+    email {$ACME_EMAIL}
+}
+{$WATCHDOG_DOMAIN} {
+    encode zstd gzip
+    route {
+        # Fail closed: missing/unreachable gateway never passes authentication.
+        forward_auth {$AUTH_GATEWAY_UPSTREAM} {
+            uri {$AUTH_GATEWAY_VERIFY_PATH}
+        }
+        reverse_proxy watchdog:8765
+    }
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Strict-Transport-Security "max-age=31536000"
+    }
+}

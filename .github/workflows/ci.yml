@@ -17,4 +17,6 @@ jobs:
       - run: bash scripts/ci_backup_smoke.sh
       - run: WATCHDOG_DOMAIN=monitor.example.com ACME_EMAIL=ci@example.invalid docker compose -f compose.yml -f compose.tls.yml config -q
       - run: bash scripts/ci_tls_smoke.sh
+      - run: WATCHDOG_DOMAIN=monitor.example.com ACME_EMAIL=ci@example.invalid AUTH_GATEWAY_UPSTREAM=http://identity-gateway:9091 docker compose -f compose.yml -f compose.tls.yml -f compose.auth-gateway.yml config -q
+      - run: bash scripts/ci_gateway_smoke.sh
       - run: python scripts/validate_badges.py

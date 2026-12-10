@@ -1,0 +1,13 @@
+localhost {
+    tls internal
+    route {
+        forward_auth http://auth-stub:8899 {
+            uri /check
+        }
+        reverse_proxy watchdog:8765
+    }
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+    }
+}

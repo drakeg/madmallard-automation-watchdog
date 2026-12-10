@@ -26,3 +26,6 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 
 - Completed Sprint 2: Optional customer-domain HTTPS Compose deployment with loopback backend, pinned Caddy reverse proxy, persistent certificates, synthetic TLS integration test, onboarding and rollback guide. External access remains opt-in.
 - P1: Add customer-approved access gateway or MFA/SSO support for public internet deployments; production DNS, ACME issuance and proxy failure alerting remain unverified.
+
+- Completed Sprint 2: Optional customer-managed Caddy forward-auth gateway adapter with synthetic authorized, denied, and unavailable-gateway tests. The application administrator credential remains required.
+- P1: Validate specific customer identity provider (Authelia, Authentik or equivalent), MFA policy, session expiry, login redirects, and recovery with customer-approved infrastructure. No bundled identity provider or public exposure by default.

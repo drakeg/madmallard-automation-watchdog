@@ -136,3 +136,14 @@ for DNS, certificate, access-gateway, rollback, licensing and security requireme
 The deployment must not be exposed to the public Internet until access controls
 appropriate to the customer are in place. The synthetic localhost-only Docker
 test is `bash scripts/ci_tls_smoke.sh`.
+
+### Customer-managed identity gateway (optional)
+
+An additional [external authorization adapter](compose.auth-gateway.yml)
+integrates a customer-owned identity/SSO gateway ahead of the HTTPS
+reverse proxy while retaining the application's own admin authentication.
+See the [gateway setup, security and rollback guide](docs/AUTH-GATEWAY.md).
+This does not bundle an identity provider, create accounts, implement MFA
+inside the app or automatically open access to the internet.
+Run the isolated `bash scripts/ci_gateway_smoke.sh` smoke test to
+exercise approval, denial and gateway outage behavior.

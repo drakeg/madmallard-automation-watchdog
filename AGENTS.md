@@ -24,3 +24,11 @@ bound, private Docker networking and Caddy certificate data persistent. Test
 with a separate throwaway Compose project and self-signed localhost certificate;
 never deploy a public domain or change firewall rules without explicit
 customer authorization. Preserve the existing Watchdog SQLite volume.
+
+## Customer-managed identity gateway
+Maintain the optional `compose.auth-gateway.yml` layer separately from the
+base LAN and customer TLS deployments. Never bundle a test authentication stub
+into customer production or treat its approval header as a real identity check.
+Use a customer-managed, audited identity service with MFA policy, and require
+independent Watchdog admin authorization. Fail closed if the identity service
+is down, and preserve test isolation and customer Docker volumes.
