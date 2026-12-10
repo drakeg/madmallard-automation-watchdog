@@ -1,0 +1,7 @@
+# Synthetic localhost-only TLS override used solely by CI/smoke script.
+services:
+  proxy:
+    volumes: !override
+      - ./deploy/Caddyfile.local-test:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

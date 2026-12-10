@@ -1,0 +1,29 @@
+# Opt-in customer HTTPS overlay. Always combine with compose.yml.
+services:
+  watchdog:
+    network_mode: !reset null
+    networks: [customer-private]
+    ports: !override
+      - "127.0.0.1:${WATCHDOG_PORT:-18765}:8765"
+  proxy:
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    depends_on:
+      watchdog:
+        condition: service_healthy
+    networks: [customer-private]
+    ports:
+      - "${WATCHDOG_TLS_BIND:-0.0.0.0}:${WATCHDOG_HTTP_PORT:-80}:80"
+      - "${WATCHDOG_TLS_BIND:-0.0.0.0}:${WATCHDOG_HTTPS_PORT:-443}:443"
+    environment:
+      WATCHDOG_DOMAIN: "${WATCHDOG_DOMAIN:?Set a customer-controlled domain to enable TLS}"
+      ACME_EMAIL: "${ACME_EMAIL:?Set a real certificate contact address}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+networks:
+  customer-private:
+volumes:
+  caddy-data:
+  caddy-config:

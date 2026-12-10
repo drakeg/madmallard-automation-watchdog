@@ -125,3 +125,14 @@ Each watchdog installation now starts with a neutral **Automation Monitor** titl
 Authenticated operators can open `/api/report.html` from the dashboard to view a printable monitoring summary. The report uses the installation's saved customer name, accent color and (when configured) its private PNG logo. It shows each configured job's current monitoring state, last validated success, event count and active alert reason. Use the browser's Print command to save a PDF locally; no external PDF generation or paid service is required.
 
 This **does not** export raw output files, heartbeat credentials, notification recipients, or individual event details. The report is an operational snapshot, not proof of business correctness or an SLA. It inherits the application's Basic/Bearer admin authentication and requires TLS before customer use. Only the event CSV provides historical details, and that export remains unchanged.
+
+### Optional customer-domain HTTPS
+
+For a customer-approved deployment, the opt-in [Compose TLS overlay](compose.tls.yml)
+runs a customer-domain Caddy proxy with automatic public certificate management
+and keeps the backend accessible only on host loopback. The default LAN Compose
+configuration is unaffected. Read the [domain/TLS operations guide](docs/CUSTOMER-TLS.md)
+for DNS, certificate, access-gateway, rollback, licensing and security requirements.
+The deployment must not be exposed to the public Internet until access controls
+appropriate to the customer are in place. The synthetic localhost-only Docker
+test is `bash scripts/ci_tls_smoke.sh`.

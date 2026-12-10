@@ -16,3 +16,11 @@ The source of truth is [madmallard-repository-standards](https://github.com/drak
 
 ## White-label delivery standard
 Customer-facing screens, notifications, reports and deployment templates must be brand-independent, with tested customer configuration and neutral defaults. Keep customer identity out of source-code changes and never replace legal open-source notices or trademark obligations. Audit imported tools for licensing, required attribution and limitations before selling a bundled white-label solution. Test HTML escaping, approved asset sources, branding persistence and notification text; note unsupported branding surfaces explicitly in release notes.
+
+## Customer TLS deployment controls
+The optional `compose.tls.yml` overlay is the only supported customer-domain
+example. Keep the default LAN Compose workflow intact, the backend loopback
+bound, private Docker networking and Caddy certificate data persistent. Test
+with a separate throwaway Compose project and self-signed localhost certificate;
+never deploy a public domain or change firewall rules without explicit
+customer authorization. Preserve the existing Watchdog SQLite volume.
