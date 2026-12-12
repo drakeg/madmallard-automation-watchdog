@@ -29,3 +29,6 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 
 - Completed Sprint 2: Optional customer-managed Caddy forward-auth gateway adapter with synthetic authorized, denied, and unavailable-gateway tests. The application administrator credential remains required.
 - P1: Validate specific customer identity provider (Authelia, Authentik or equivalent), MFA policy, session expiry, login redirects, and recovery with customer-approved infrastructure. No bundled identity provider or public exposure by default.
+
+- Completed Sprint 2: First-run CLI generates unique secrets and mode-0600 configuration; refuses overwrites, validates existing installs, defaults to loopback, and includes synthetic smoke tests (issue #29).
+- P1: Browser-guided owner onboarding with customer-specific jobs, notification settings and output mount editing; current Compose template still requires explicit mappings for job tokens.
