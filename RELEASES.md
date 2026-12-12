@@ -24,3 +24,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 - Add optional customer-domain TLS packaging with pinned Caddy proxy, isolated backend and synthetic HTTPS integration test (unreleased; no public deployment automatically enabled).
 
 - Add optional external-identity forward-auth overlay and fail-closed HTTPS integration tests, without modifying default deployments (unreleased).
+
+- Add non-destructive customer first-run bootstrap and preflight checks, with private generated credentials and isolated integration smoke test (unreleased).

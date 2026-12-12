@@ -46,6 +46,7 @@
 - [x] Admin-only printable HTML monitoring summary with customer branding and redacted evidence
 - [x] Opt-in customer-domain/TLS Compose overlay with pinned Caddy proxy and isolated HTTPS smoke test
 - [x] Opt-in external identity gateway in front of TLS deployment with dual-auth and fail-closed integration tests
+- [x] Safe first-run installer and read-only customer configuration checks (issue #29)
 - [ ] Production identity provider integration and user-acceptance verification; optional fully generated PDF export
 
 ## Later backlog
