@@ -172,6 +172,53 @@ class AdminApiTests(unittest.TestCase):
             self.request('/api/admin/branding','PUT',
                          {'name':'Automation Monitor','accent':'#86daca'},extra=headers)
 
+    def test_job_details_editor_persists_and_rejects_bad_inputs(self):
+        path = "/api/admin/jobs/feed/details"
+        headers = {"Content-Type":"application/json","X-Watchdog-Action":"update-job-details"}
+        data = {"name":"Customer Inventory", "output_type":"file",
+                "output_path":"daily/inventory.csv","max_age_seconds":600}
+        self.assertEqual(self.request(path, 'PUT', data, authorized=False, extra=headers)[0],403)
+        self.assertEqual(self.request(path, 'PUT', data)[0],403)
+        self.assertEqual(self.request(path, 'PUT', data, extra={
+            **headers,"Origin":"https://other.example"})[0],403)
+        self.assertEqual(self.request(path, 'PUT', data, extra=headers)[0],200)
+        current = json.loads(self.request("/api/admin/jobs")[1])["jobs"][0]
+        self.assertEqual(current["name"], "Customer Inventory")
+        self.assertEqual(current["output_check"]["path"], "daily/inventory.csv")
+        self.assertEqual(current["output_check"]["max_age_seconds"],600)
+        self.assertNotIn("_token",str(current))
+        with w.connection() as db:
+            saved = db.execute("SELECT name,output_type,output_path,max_age_seconds "
+                               "FROM job_details WHERE job='feed'").fetchone()
+        self.assertEqual(saved, ("Customer Inventory","file","daily/inventory.csv",600))
+        status, page = self.request("/")
+        self.assertEqual(status,200)
+        self.assertIn('id="job-details"',page)
+        self.assertIn('value="Customer Inventory"',page)
+        self.assertIn('data-save-details="feed"',page)
+        self.assertIn("update-job-details", self.request("/assets/admin.js")[1])
+        for invalid in [
+            {**data,"output_path":"../secrets"},
+            {**data,"output_path":"/etc/passwd"},
+            {**data,"output_path":"folder//out.csv"},
+            {**data,"output_path":"test\\bad"},
+            {**data,"max_age_seconds":True},
+            {**data,"max_age_seconds":10},
+            {**data,"name":"<script>alert(1)</script>\n"},
+            {**data,"output_type":"none","output_path":"","max_age_seconds":None}
+        ]:
+            self.assertEqual(self.request(path,'PUT',invalid,extra=headers)[0],400)
+        self.assertEqual(self.request("/api/admin/jobs")[0],200)
+        with w.connection() as db:
+            self.assertEqual(db.execute("SELECT name FROM job_details WHERE job='feed'").fetchone()[0],
+                             "Customer Inventory")
+        # Restore this shared HTTP test fixture to avoid order coupling.
+        with w.connection() as db:
+            db.execute("DELETE FROM job_details WHERE job='feed'")
+        with w.lock:
+            w.jobs['feed']['name'] = 'Test feed'
+            w.jobs['feed'].pop('output_check', None)
+
     def test_invalid_configuration_fails_closed(self):
         headers={'Content-Type':'application/json','X-Watchdog-Action':'update-schedule'}
         self.assertEqual(self.request('/api/admin/jobs/feed','PUT',{'interval_seconds':0,'grace_seconds':0},extra=headers)[0],400)

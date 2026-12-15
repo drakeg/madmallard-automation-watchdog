@@ -32,3 +32,5 @@ Contributions are triaged as break/fix, active-sprint, or backlog. Do not expand
 
 - Completed Sprint 2: First-run CLI generates unique secrets and mode-0600 configuration; refuses overwrites, validates existing installs, defaults to loopback, and includes synthetic smoke tests (issue #29).
 - P1: Browser-guided owner onboarding with customer-specific jobs, notification settings and output mount editing; current Compose template still requires explicit mappings for job tokens.
+
+- Sprint 3 (issue #31): Browser editor for existing job display names and output file/CSV checks persisted in SQLite without exposing tokens, changing mounts or weakening checks. Future: GUI job creation, credential rotation and notification settings.

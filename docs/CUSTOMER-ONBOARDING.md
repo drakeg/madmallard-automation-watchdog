@@ -39,3 +39,20 @@ The checker refuses placeholder tokens and world-readable .env files on POSIX. I
 Run python3 -m unittest tests.test_customer_setup -v and bash scripts/ci_customer_setup_smoke.sh. The smoke script uses a disposable directory and does not inspect or alter any real customer configuration or volumes.
 
 Remaining priorities: a native first-owner wizard and GUI editing of job credentials, output mounts, notification channels, and customer roles.
+
+## Edit monitored jobs from the dashboard
+
+Once jobs have been provisioned and their read-only output directories are
+mounted, use Job output checks on the authenticated dashboard to change
+an existing job's display name, check type (nonempty file or CSV with
+records), relative output path, and maximum age. Changes are stored in
+SQLite and survive container restarts without writing to the read-only
+jobs.json file. They take effect immediately on subsequent checks.
+
+The editor does not change heartbeat IDs, per-job tokens, output mounts,
+or add/remove jobs. It does not allow disabling an existing output check.
+These provisioning changes still require an authorized host administrator.
+PUT /api/admin/jobs/{job-id}/details requires admin auth, a same-origin
+intent header X-Watchdog-Action: update-job-details and JSON fields:
+name, output_type, output_path, max_age_seconds. Paths must remain in the
+approved /outputs mount. Never place tokens in these fields.

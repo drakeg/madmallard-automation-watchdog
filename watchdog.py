@@ -148,6 +148,20 @@ def init():
             grace_seconds INTEGER NOT NULL, updated REAL NOT NULL)""")
         db.execute("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, accent TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS brand_assets (id INTEGER PRIMARY KEY CHECK(id=1), logo BLOB NOT NULL)")
+        db.execute("""CREATE TABLE IF NOT EXISTS job_details
+            (job TEXT PRIMARY KEY, name TEXT NOT NULL, output_type TEXT NOT NULL,
+             output_path TEXT NOT NULL, max_age_seconds INTEGER)""")
+        saved_details = db.execute(
+            "SELECT job,name,output_type,output_path,max_age_seconds FROM job_details"
+        ).fetchall()
+        for ident, name, output_type, output_path, max_age in saved_details:
+            if ident in jobs:
+                updated = validate_job_details(ident, name, output_type, output_path, max_age)
+                jobs[ident]["name"] = updated["name"]
+                if updated["output_check"] is None:
+                    jobs[ident].pop("output_check", None)
+                else:
+                    jobs[ident]["output_check"] = updated["output_check"]
         saved_brand = db.execute("SELECT name,accent FROM branding WHERE id=1").fetchone()
         with lock:
             brand.clear()
@@ -356,12 +370,62 @@ def update_job_schedule(ident, interval, grace):
     return {"id": ident, "interval_seconds": interval, "grace_seconds": grace}
 
 
+def validate_job_details(ident, name, output_type, output_path, max_age_seconds):
+    if ident not in jobs:
+        raise KeyError(ident)
+    if (not isinstance(name, str) or not 2 <= len(name) <= 80
+            or name != name.strip() or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
+        raise ValueError("Job name must be 2–80 printable characters")
+    existing_check = jobs[ident].get("output_check")
+    if output_type not in ("file", "csv"):
+        if existing_check:
+            raise ValueError("Cannot disable an existing output validation check")
+        if output_type != "none" or output_path != "" or max_age_seconds is not None:
+            raise ValueError("Invalid unchecked job configuration")
+        return {"id": ident, "name": name, "output_check": None}
+    if type(max_age_seconds) is not int or not 30 <= max_age_seconds <= 31536000:
+        raise ValueError("Output freshness must be 30–31536000 seconds")
+    if (not isinstance(output_path, str) or not 1 <= len(output_path) <= 240
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in output_path)
+            or chr(92) in output_path or output_path.startswith("/")
+            or any(part in ("", ".", "..") for part in output_path.split("/"))):
+        raise ValueError("Output must be a safe relative path")
+    root = OUTPUT_ROOT.resolve()
+    target = (root / output_path).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("Output path escapes approved mount")
+    return {"id": ident, "name": name,
+            "output_check": {"type": output_type, "path": output_path,
+                             "max_age_seconds": max_age_seconds}}
+
+
+def update_job_details(ident, name, output_type, output_path, max_age_seconds):
+    with lock:
+        updated = validate_job_details(ident, name, output_type, output_path, max_age_seconds)
+        with connection() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS job_details
+                (job TEXT PRIMARY KEY, name TEXT NOT NULL, output_type TEXT NOT NULL,
+                 output_path TEXT NOT NULL, max_age_seconds INTEGER)""")
+            db.execute("""INSERT INTO job_details(job,name,output_type,output_path,max_age_seconds)
+                VALUES (?,?,?,?,?) ON CONFLICT(job) DO UPDATE SET
+                name=excluded.name,output_type=excluded.output_type,
+                output_path=excluded.output_path,max_age_seconds=excluded.max_age_seconds""",
+                (ident, name, output_type, output_path, max_age_seconds))
+            jobs[ident]["name"] = updated["name"]
+            if updated["output_check"] is None:
+                jobs[ident].pop("output_check", None)
+            else:
+                jobs[ident]["output_check"] = updated["output_check"]
+    return updated
+
+
 def public_job_config():
     with lock:
         return [
             {"id": ident, "name": config.get("name", ident),
              "interval_seconds": int(config["interval_seconds"]),
-             "grace_seconds": int(config["grace_seconds"])}
+             "grace_seconds": int(config["grace_seconds"]),
+             "output_check": dict(config["output_check"]) if config.get("output_check") else None}
             for ident, config in jobs.items()
         ]
 
@@ -565,6 +629,39 @@ if (logoForm) {
     }
   });
 }
+document.querySelectorAll('#job-details button[data-save-details]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const row = button.closest('tr');
+    const status = document.getElementById('details-result');
+    const outputType = row.querySelector('[data-detail=output_type]').value;
+    const ageText = row.querySelector('[data-detail=max_age_seconds]').value;
+    const payload = {
+      name: row.querySelector('[data-detail=name]').value,
+      output_type: outputType,
+      output_path: row.querySelector('[data-detail=output_path]').value,
+      max_age_seconds: outputType === 'none' ? null : Number(ageText)
+    };
+    if (outputType !== 'none' &&
+        (!ageText || !Number.isSafeInteger(payload.max_age_seconds))) {
+      status.textContent = 'Enter a whole-number output age'; return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/jobs/' + encodeURIComponent(button.dataset.saveDetails) + '/details', {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json','X-Watchdog-Action':'update-job-details'},
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      status.textContent = response.ok ? ('Saved validation for ' + result.id + '. Refresh to view changes.')
+                                       : (result.error || 'Unable to save job details');
+    } catch {
+      status.textContent = 'Connection failed';
+    } finally {
+      button.disabled = false;
+    }
+  });
+});
 document.querySelectorAll('#settings button[data-job]').forEach(button => {
   button.addEventListener('click', async () => {
     const row = button.closest('tr');
@@ -684,6 +781,33 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 return self.send(400, {"error": "Invalid branding: name (2–60 chars), six-digit hex accent"})
             return self.send(200, updated)
+        if self.path.startswith("/api/admin/jobs/") and self.path.endswith("/details"):
+            parts = self.path.strip("/").split("/")
+            if len(parts) != 5 or parts[:3] != ["api", "admin", "jobs"] or parts[3] not in jobs:
+                return self.send(404, {"error": "Not found"})
+            if not self._admin_authorized() or self.headers.get("X-Watchdog-Action") != "update-job-details":
+                return self.send(403, {"error": "Admin authentication and intent header required"})
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                return self.send(415, {"error": "JSON required"})
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlsplit(origin)
+                if parsed.netloc != self.headers.get("Host", "") or parsed.scheme not in ("http", "https"):
+                    return self.send(403, {"error": "Cross-origin change forbidden"})
+            try:
+                count = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= count <= 2048:
+                    return self.send(413, {"error": "Invalid request length"})
+                payload = json.loads(self.rfile.read(count))
+                if not isinstance(payload, dict) or set(payload) != {
+                    "name", "output_type", "output_path", "max_age_seconds"
+                }:
+                    raise ValueError("Unexpected job details fields")
+                updated = update_job_details(parts[3], payload["name"], payload["output_type"],
+                                             payload["output_path"], payload["max_age_seconds"])
+            except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                return self.send(400, {"error": "Invalid job details or output path"})
+            return self.send(200, updated)
         parts = self.path.strip("/").split("/")
         if len(parts) != 4 or parts[:3] != ["api", "admin", "jobs"] or parts[3] not in jobs:
             return self.send(404, {"error": "Not found"})
@@ -798,6 +922,24 @@ class Handler(BaseHTTPRequestHandler):
             html.escape(c["id"], quote=True) + '">Save</button></td></tr>'
             for c in public_job_config()
         )
+        details_rows = "".join(
+            '<tr><td><small>' + html.escape(c["id"]) + '</small></td>'
+            '<td><input data-detail="name" maxlength="80" minlength="2" required value="' +
+            html.escape(c["name"], quote=True) + '"></td>'
+            '<td><select data-detail="output_type"><option value="file"' +
+            (' selected' if (c["output_check"] or {}).get("type") == "file" else '') +
+            '>Nonempty file</option><option value="csv"' +
+            (' selected' if (c["output_check"] or {}).get("type") == "csv" else '') +
+            '>CSV with records</option>' +
+            ('<option value="none" selected>No check (legacy)</option>' if not c["output_check"] else '') +
+            '</select></td><td><input data-detail="output_path" maxlength="240" value="' +
+            html.escape((c["output_check"] or {}).get("path", ""), quote=True) + '"></td>'
+            '<td><input type="number" data-detail="max_age_seconds" min="30" max="31536000" value="' +
+            str((c["output_check"] or {}).get("max_age_seconds", "")) + '"></td>'
+            '<td><button type="button" data-save-details="' +
+            html.escape(c["id"], quote=True) + '">Save</button></td></tr>'
+            for c in public_job_config()
+        )
         rows = "".join(
             '<tr><td>' + html.escape(item["name"]) + '</td><td>' + item["state"] + '</td><td>' +
             html.escape(item["reason"] or "") + '</td><td>' +
@@ -840,6 +982,12 @@ class Handler(BaseHTTPRequestHandler):
                 '<h2>Job schedules</h2><p>Edit completion interval and grace in seconds; changes persist across restarts.</p>'
                 '<table id="settings"><thead><tr><th>Job</th><th>Interval (s)</th><th>Grace (s)</th><th>Save</th></tr></thead><tbody>'
                 + config_rows + '</tbody></table><p id="result" role="status" aria-live="polite"></p>'
+                '<h2>Job output checks</h2><p>Change display names and validation of mounted outputs. '
+                'Job IDs and heartbeat credentials remain unchanged. Output paths are relative to the approved /outputs mount.</p>'
+                '<table id="job-details"><thead><tr><th>Job ID</th><th>Display name</th><th>Check</th>'
+                '<th>Output path</th><th>Max age (s)</th><th>Save</th></tr></thead><tbody>'
+                + details_rows + '</tbody></table>'
+                '<p id="details-result" role="status" aria-live="polite"></p>'
                 '<p><a href="/api/report.csv">Export event evidence (CSV)</a> · '
                 '<a href="/api/report.html">Print branded monitoring summary</a></p>'
                 '<p>Use the History button to inspect up to 30 recent notifications per job.</p>'
