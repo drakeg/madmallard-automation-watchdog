@@ -32,3 +32,6 @@ into customer production or treat its approval header as a real identity check.
 Use a customer-managed, audited identity service with MFA policy, and require
 independent Watchdog admin authorization. Fail closed if the identity service
 is down, and preserve test isolation and customer Docker volumes.
+
+## Customer onboarding acceptance
+First-run setup must be non-destructive. Never overwrite existing .env, jobs.json, customer database or volume. Generate independent high-entropy credentials without logging them, default to loopback, and test permissions and token segregation. Keep documentation synchronized and preserve customer white-label capabilities.

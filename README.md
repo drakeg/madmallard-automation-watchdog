@@ -12,6 +12,17 @@
 
 Standalone, open-source MVP for the **Five-Job Automation Watchdog Setup** service. Detects **missed completions**, explicit job failures, and business-output failures. Designed for isolated customer-owned Docker/Linux installs; **not affiliated with Healthchecks.io**.
 
+## Safer first-run customer setup
+
+A new customer checkout can use python3 scripts/customer_setup.py --init
+to generate private credentials and starter job configuration instead of copying
+placeholder tokens. Run --init --dry-run first and --check afterward.
+The installer defaults to loopback (127.0.0.1) and refuses to replace any
+existing configuration; it does not start containers or configure real
+customer jobs. See the [customer onboarding guide](docs/CUSTOMER-ONBOARDING.md)
+for customer job setup, access controls, branded dashboard setup and readiness
+checks. Existing deployments should use --check rather than re-initializing.
+
 ## Quick start (local test only)
 
 ```bash
