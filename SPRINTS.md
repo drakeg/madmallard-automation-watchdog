@@ -53,3 +53,10 @@
 - [ ] Multi-host installation
 - [ ] Scheduler-specific adapters (cron, systemd timers, container jobs)
 - [ ] Kubernetes deployment manifests, ECS task definition and ECR publishing workflow
+
+## Sprint 3 — Customer administration (active)
+- [x] Admin GUI updates existing job names, file/CSV output checks and freshness thresholds (issue #31)
+- [x] Database persistence and restart verification; no tokens returned by admin API
+- [x] Validate relative output paths; preserve mandatory checks and credential/mount boundaries
+- [ ] Customer-approved job creation and credential rotation
+- [ ] Notification settings and first-owner onboarding without static environment secrets

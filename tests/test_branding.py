@@ -46,6 +46,31 @@ class BrandTests(unittest.TestCase):
                 with w.connection() as db:
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM branding").fetchone()[0], 1)
 
+    def test_customer_job_details_survive_restart(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "jobs.json").write_text(json.dumps({"jobs": [
+                {"id":"daily","name":"Synthetic daily","token_env":"JOB_DAILY_TOKEN",
+                 "interval_seconds":60,"grace_seconds":5,
+                 "output_check":{"type":"file","path":"daily.txt","max_age_seconds":300}}
+            ]}))
+            with patch.object(w,"DATA",root), patch.object(w,"CONFIG",root/"jobs.json"), \
+                 patch.object(w,"ADMIN_TOKEN","synthetic-token-for-tests-123456789"), \
+                 patch.dict(w.os.environ,{"JOB_DAILY_TOKEN":"synthetic-job-token-for-tests-123456789"}):
+                w.jobs.clear()
+                w.init()
+                self.assertEqual(
+                    w.update_job_details("daily","Client Sales","csv","reports/sales.csv",1800)["name"],
+                    "Client Sales")
+                self.assertEqual(w.jobs["daily"]["output_check"]["type"],"csv")
+                w.jobs.clear()
+                w.init()
+                self.assertEqual(w.jobs["daily"]["name"],"Client Sales")
+                self.assertEqual(w.jobs["daily"]["output_check"]["path"],"reports/sales.csv")
+                self.assertEqual(w.jobs["daily"]["_token"],
+                                 "synthetic-job-token-for-tests-123456789")
+                w.jobs.clear()
+
     def test_brand_name_used_in_notification_payload(self):
         with patch.object(w, "WEBHOOK_URL", "http://127.0.0.1:9988"), \
              patch.object(w, "NOTIFICATION_CHANNEL", "webhook"), \

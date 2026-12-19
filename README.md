@@ -38,6 +38,14 @@ Browser dashboard: `http://<LAN_HOST_IP>:18765/` — sign in when prompted using
 
 Compose uses the existing Docker bridge network, avoiding address-pool allocation on crowded test hosts. The monitor runs with its own SQLite volume and read-only access to synthetic outputs. No shared databases, cross-app authentication, or dependencies on other Mad Mallard projects.
 
+### Browser-managed job validation
+
+The authenticated dashboard can update an existing job's display name,
+output-check type, relative filename and freshness limit. These values
+persist in SQLite; tokens and job IDs remain unchanged. Paths stay inside
+the authorized read-only output mount, and existing validation cannot be
+disabled. See [customer onboarding](docs/CUSTOMER-ONBOARDING.md).
+
 ### API
 
 - `POST /api/{job-id}/start` — job started, informational only

@@ -26,3 +26,5 @@ A release requires: completed Sprint milestone or urgent break/fix; green CI; Do
 - Add optional external-identity forward-auth overlay and fail-closed HTTPS integration tests, without modifying default deployments (unreleased).
 
 - Add non-destructive customer first-run bootstrap and preflight checks, with private generated credentials and isolated integration smoke test (unreleased).
+
+- Add authenticated, database-backed job display-name/output-validation editor (unreleased). Heartbeat IDs, tokens and output mounts remain immutable.

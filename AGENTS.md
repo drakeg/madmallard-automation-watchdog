@@ -35,3 +35,10 @@ is down, and preserve test isolation and customer Docker volumes.
 
 ## Customer onboarding acceptance
 First-run setup must be non-destructive. Never overwrite existing .env, jobs.json, customer database or volume. Generate independent high-entropy credentials without logging them, default to loopback, and test permissions and token segregation. Keep documentation synchronized and preserve customer white-label capabilities.
+
+## Job editor security contract
+Keep job IDs and heartbeat tokens immutable in browser administration. Persist
+non-secret display names and output validation criteria separately in SQLite.
+Validate relative paths against the approved output mount, never let an editor
+disable existing checks, require admin auth, intent headers and test restart
+persistence plus path traversal rejection.
